@@ -1,0 +1,29 @@
+# Secrets & credentials
+.env
+.env.*
+*.pem
+*.key
+*.seed
+
+# Python environment & cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+venv/
+.venv/
+env/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# GenLayer build & test artifacts
+artifacts/
+build/
+dist/
+*.log

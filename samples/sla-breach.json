@@ -1,0 +1,43 @@
+{
+  "policy": {
+    "service_name": "Web3 RPC Gateway Node",
+    "endpoint_id": "/v1/mainnet/rpc",
+    "required_uptime_percentage": 99,
+    "max_outage_minutes": 30,
+    "severity_threshold": 2,
+    "covered_region": "us-east-1",
+    "sla_source_uri": "https://specs.example.com/sla/v1.json"
+  },
+  "incident": {
+    "window_start_minutes": 100,
+    "window_end_minutes": 200,
+    "summary": "Suspected RPC endpoint outage in us-east-1 region"
+  },
+  "observation_receipt": {
+    "source_key": "Datadog-Monitor-01",
+    "source_type": "TELEMETRY_LOG",
+    "kind": "IPFS",
+    "immutable_id": "QmXoypizjW3WknFiJnKLwHCnL72vedxjQkDDP1mXWo6uco",
+    "primary_url": "https://gateway.ipfs.io/ipfs/QmXoypizjW3WknFiJnKLwHCnL72vedxjQkDDP1mXWo6uco",
+    "fallback_url": "https://cloudflare-ipfs.com/ipfs/QmXoypizjW3WknFiJnKLwHCnL72vedxjQkDDP1mXWo6uco",
+    "raw_receipt_text": "HTTP 503 Service Unavailable for /v1/mainnet/rpc from min 100 to min 160. Total outage 60 minutes in us-east-1."
+  },
+  "expected_attestation_output": {
+    "gateway_used": "PRIMARY",
+    "fetched_chars": 112,
+    "truncated": false,
+    "normalized_endpoint": "/v1/mainnet/rpc",
+    "normalized_start_time": 100,
+    "normalized_end_time": 160,
+    "duration_minutes": 60,
+    "affected_region": "us-east-1",
+    "severity": "MATERIAL",
+    "stance": "SUPPORTS_OUTAGE",
+    "diagnostic_text": "SUPPORTS_OUTAGE: HTTP 503 outage for 60 minutes",
+    "validator_signature": "OBS:1|SRC:Datadog-Monitor-01:QmXoypizjW3WknFiJnKLwHCnL72vedxjQkDDP1mXWo6uco|GW:PRIMARY|TRUNC:False|EP:/v1/mainnet/rpc|START:100|END:160|DUR:60|REG:us-east-1|SEV:2|STANCE:1|DIAG:SUPPORTS_OUTAGE: HTTP 503 outage for 60 minutes"
+  },
+  "expected_settlement": {
+    "final_verdict": 2,
+    "verdict_name": "SLA_BREACH"
+  }
+}

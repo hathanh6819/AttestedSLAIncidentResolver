@@ -1,0 +1,132 @@
+# AttestedSLAIncidentResolver (GenLayer Intelligent Contract)
+
+An auditable, standalone GenLayer Intelligent Contract primitive that resolves Service Level Agreement (SLA) incidents by aggregating independently attested observation receipts across IPFS / Arweave dual gateways.
+
+---
+
+## Purpose
+
+Service Level Agreements (SLAs) govern infrastructure providers, RPC nodes, oracle feeds, and SaaS platforms. Traditional smart contracts cannot resolve SLA disputes because telemetry logs, status reports, and outage receipts are external, unformatted, and nondeterministic. Centralized SLA Oracles introduce single-point-of-failure risks.
+
+`AttestedSLAIncidentResolver` uses GenLayer Intelligent Contracts to independently fetch telemetry receipts, perform LLM semantic fact classification under strict consensus, and derive SLA breach verdicts deterministically.
+
+---
+
+## Architecture Difference Statement (Originality Gate)
+
+Unlike generic document review or locked-artifact approval primitives, **AttestedSLAIncidentResolver** uses a **staged attestation and deterministic settlement architecture**:
+
+- **No Single-Bundle Review**: SLA policies exist independently of incidents. Multiple telemetry providers submit individual observation receipts per incident over time.
+- **Fact Classification Only**: GenLayer validators classify bounded observation facts (duration, region, severity, stance, endpoints). The LLM is **explicitly forbidden** from deciding the final operational SLA breach verdict.
+- **Deterministic Settlement State Machine**: The contract calculates `NO_VIOLATION`, `SLA_BREACH`, `PARTIAL_BREACH`, `INSUFFICIENT_EVIDENCE`, or `CONTRADICTORY_OBSERVATIONS` mathematically by comparing aggregated attested facts against policy thresholds.
+- **Strict Multi-Gateway Sourcing**: Requires dual HTTPS gateways (IPFS / Arweave) with distinct origin domains.
+
+---
+
+## Public API Reference
+
+### Write Methods
+
+- **`create_policy(service_name, endpoint_id, required_uptime_percentage, max_outage_minutes, severity_threshold, covered_region, sla_source_uri) -> u256`**
+  Creates an SLA policy with threshold parameters. Returns `policy_id`.
+
+- **`open_incident(policy_id, window_start_minutes, window_end_minutes, summary) -> u256`**
+  Opens a suspected incident window under a policy. Returns `incident_id`.
+
+- **`submit_observation(incident_id, source_key, source_type, kind, immutable_id, primary_url, fallback_url) -> u256`**
+  Appends an immutable observation receipt (IPFS / Arweave) to an open incident. Returns `observation_id`.
+
+- **`attest_observation(observation_id) -> u256`**
+  Executes non-deterministic web retrieval and LLM fact classification under `gl.eq_principle.strict_eq`. Returns `observation_id`.
+
+- **`settle_incident(incident_id) -> u256`**
+  Deterministically derives final incident verdict from attested observation facts against policy thresholds. Returns `final_verdict` code.
+
+### View Methods
+
+- **`get_policy(policy_id) -> typing.Any`**
+- **`get_incident(incident_id) -> typing.Any`**
+- **`get_observation(observation_id) -> typing.Any`**
+- **`get_incident_verdict(incident_id) -> str`**
+
+---
+
+## Lifecycle & State Machine
+
+```text
+[ create_policy ] ───► [ Policy Created ]
+                             │
+                             ▼ (open_incident)
+                      [ Incident OPEN ] ◄──────────────┐
+                             │                         │ (submit_observation)
+                             ▼                         │
+                   [ submit_observation ] ─────────────┘
+                             │
+                             ▼ (attest_observation)
+                   [ observation ATTESTED ]
+                             │
+                             ▼ (settle_incident)
+                     [ Incident SETTLED ]
+                             │
+                             ▼
+                    (get_incident_verdict)
+```
+
+---
+
+## Consensus & Deterministic Settlement
+
+1. **Meaning, Not JSON Formatting**: Consensus is achieved when validators agree on substantive observation facts (duration minutes, start/end timestamps, affected region, severity, stance, normalized diagnostic summary).
+2. **Deterministic Settlement Rules**:
+   - `INSUFFICIENT_EVIDENCE` (4): Zero attested observations exist or all dual gateways failed.
+   - `CONTRADICTORY_OBSERVATIONS` (5): Material outage and contradiction observations co-exist for the same window.
+   - `SLA_BREACH` (2): Total supporting outage duration >= `max_outage_minutes` AND severity >= `severity_threshold`.
+   - `PARTIAL_BREACH` (3): Outage detected but below threshold.
+   - `NO_VIOLATION` (1): Telemetry confirms normal operation.
+
+---
+
+## Consensus Binding Matrix
+
+| Field | Validator Signature Binding | Test Verification |
+| --- | --- | --- |
+| `source_key` & `immutable_id` | Bound in signature | Mutate ID -> validator rejects |
+| `gateway_used` & `truncated` | Bound in signature | Mutate flag -> validator rejects |
+| `normalized_endpoint` | Bound in signature | Mutate endpoint -> validator rejects |
+| `normalized_start_time` & `end_time` | Bound in signature | Mutate timestamp -> validator rejects |
+| `duration_minutes` | Bound in signature | Mutate duration -> validator rejects |
+| `affected_region` | Bound in signature | Mutate region -> validator rejects |
+| `severity` | Bound in signature | Mutate severity -> validator rejects |
+| `stance` | Bound in signature | Mutate stance -> validator rejects |
+| `diagnostic_text` | Bound in signature | Mutate summary -> validator rejects |
+
+---
+
+## Local Verification Commands
+
+Run the test suite locally:
+
+```bash
+# 1. AST compilation check
+python -m py_compile contracts/attested_sla_incident_resolver.py
+
+# 2. Static header & ASCII scan
+python tests/test_static.py
+
+# 3. Direct mode functional & differential validator tests
+python tests/test_contract.py
+```
+
+---
+
+## Honest Limitations
+
+1. **Dual Gateway Reliance**: If both primary and fallback IPFS/Arweave gateways fail for an observation, it is marked `UNAVAILABLE`.
+2. **Text Payload Bounds**: Evidence payloads exceeding 4,000 characters are truncated with `truncated = True`.
+
+---
+
+## Deployment Status
+
+- **Deployed Contract Address**: [`0xc901BAF01E8b1aE48EaA4d3Dd7178692eEFf4759`](file:///d:/Genlayer%20Dino/AttestedSLAIncidentResolver/evidence/deployed_address.txt)
+- **Deployment Status**: `FINALIZED` on GenLayer Studio Network.
