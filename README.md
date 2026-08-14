@@ -128,5 +128,6 @@ python tests/test_contract.py
 
 ## Deployment Status
 
+- **GitHub Repository**: [`https://github.com/hathanh6819/AttestedSLAIncidentResolver`](https://github.com/hathanh6819/AttestedSLAIncidentResolver)
 - **Deployed Contract Address**: [`0xc901BAF01E8b1aE48EaA4d3Dd7178692eEFf4759`](file:///d:/Genlayer%20Dino/AttestedSLAIncidentResolver/evidence/deployed_address.txt)
 - **Deployment Status**: `FINALIZED` on GenLayer Studio Network.
