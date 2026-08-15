@@ -1,7 +1,8 @@
 import time
 import genlayer_py
+import sys
 
-TARGET_CONTRACT = "0x54f3d11c5e4F48D971710bAA3FF18798c93d9636"
+TARGET_CONTRACT = "0xf4fe0076CA66dC58c5327c3d9A355c5D1f93c87B"
 
 def safe_call(fn, *args, **kwargs):
     for attempt in range(10):
@@ -30,7 +31,8 @@ def custom_wait_receipt(client, tx_hash, max_timeout=180):
     raise TimeoutError(f"Transaction {tx_hash} receipt timed out")
 
 def main():
-    print(f"=== EXECUTING LIFECYCLE DIRECTLY ON USER DEPLOYED CONTRACT: {TARGET_CONTRACT} ===")
+    target = sys.argv[1] if len(sys.argv) > 1 else TARGET_CONTRACT
+    print(f"=== EXECUTING LIFECYCLE DIRECTLY ON USER DEPLOYED CONTRACT: {target} ===")
     client = genlayer_py.create_client(chain=genlayer_py.studionet)
     
     # Create caller account and fund it
@@ -42,11 +44,11 @@ def main():
     print("Caller account funded successfully.")
 
     # 1. Call create_policy
-    print(f"\n[Step 1/5] Calling create_policy on {TARGET_CONTRACT}...")
+    print(f"\n[Step 1/5] Calling create_policy on {target}...")
     time.sleep(5)
     tx1 = safe_call(
         client.write_contract,
-        address=TARGET_CONTRACT,
+        address=target,
         function_name="create_policy",
         account=caller_account,
         args=[
@@ -65,11 +67,11 @@ def main():
     print(f"create_policy Confirmed! Status: {r1.get('status')}")
 
     # 2. Call open_incident
-    print(f"\n[Step 2/5] Calling open_incident on {TARGET_CONTRACT}...")
+    print(f"\n[Step 2/5] Calling open_incident on {target}...")
     time.sleep(5)
     tx2 = safe_call(
         client.write_contract,
-        address=TARGET_CONTRACT,
+        address=target,
         function_name="open_incident",
         account=caller_account,
         args=[
@@ -84,11 +86,11 @@ def main():
     print(f"open_incident Confirmed! Status: {r2.get('status')}")
 
     # 3. Call submit_observation
-    print(f"\n[Step 3/5] Calling submit_observation on {TARGET_CONTRACT}...")
+    print(f"\n[Step 3/5] Calling submit_observation on {target}...")
     time.sleep(5)
     tx3 = safe_call(
         client.write_contract,
-        address=TARGET_CONTRACT,
+        address=target,
         function_name="submit_observation",
         account=caller_account,
         args=[
@@ -106,11 +108,11 @@ def main():
     print(f"submit_observation Confirmed! Status: {r3.get('status')}")
 
     # 4. Call attest_observation
-    print(f"\n[Step 4/5] Calling attest_observation on {TARGET_CONTRACT}...")
+    print(f"\n[Step 4/5] Calling attest_observation on {target}...")
     time.sleep(5)
     tx4 = safe_call(
         client.write_contract,
-        address=TARGET_CONTRACT,
+        address=target,
         function_name="attest_observation",
         account=caller_account,
         args=[1]  # observation_id
@@ -120,11 +122,11 @@ def main():
     print(f"attest_observation Confirmed! Status: {r4.get('status')}")
 
     # 5. Call settle_incident
-    print(f"\n[Step 5/5] Calling settle_incident on {TARGET_CONTRACT}...")
+    print(f"\n[Step 5/5] Calling settle_incident on {target}...")
     time.sleep(5)
     tx5 = safe_call(
         client.write_contract,
-        address=TARGET_CONTRACT,
+        address=target,
         function_name="settle_incident",
         account=caller_account,
         args=[1]  # incident_id
@@ -134,12 +136,12 @@ def main():
     print(f"settle_incident Confirmed! Status: {r5.get('status')}")
 
     print("\n==========================================================================")
-    print(f">>> SUCCESS! ALL 5 LIFECYCLE TRANSACTIONS EXECUTED ON {TARGET_CONTRACT} <<<")
-    print(f"Explorer URL: https://explorer-studio.genlayer.com/address/{TARGET_CONTRACT}")
+    print(f">>> SUCCESS! ALL 5 LIFECYCLE TRANSACTIONS EXECUTED ON {target} <<<")
+    print(f"Explorer URL: https://explorer-studio.genlayer.com/address/{target}")
     print("==========================================================================")
     
     with open("evidence/deployed_address.txt", "w", encoding="utf-8") as f:
-        f.write(TARGET_CONTRACT + "\n")
+        f.write(target + "\n")
 
 if __name__ == "__main__":
     main()
