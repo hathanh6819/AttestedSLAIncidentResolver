@@ -6,8 +6,29 @@ The `AttestedSLAIncidentResolver` is an Intelligent Contract primitive built on 
 
 ---
 
+## Caller Roles & Authority Invariants
+
+- **`owner`**: Automatically bound from `_get_sender_hex()` on `create_policy`. Has authority to open incidents and trigger settlement.
+- **`attestor`**: Explicitly registered 42-character hex address on `create_policy`. Authorized to attest observation evidence and trigger settlement.
+- **`submitter`**: Automatically recorded from `_get_sender_hex()` on `submit_observation`.
+
+---
+
+## Settlement-Readiness & Cross-Field Invariants
+
+1. **Settlement Readiness**:
+   - `settle_incident` requires `total_observations > 0`.
+   - `settle_incident` rejects settlement if any submitted observation is pending attestation (`pending_submitted_count > 0`).
+2. **Cross-Field Match Invariants**:
+   - **Endpoint Match**: `observation.normalized_endpoint` must match `policy.endpoint_id`. Otherwise `stance = IRRELEVANT (3)`.
+   - **Region Match**: `observation.affected_region` must match `policy.covered_region` or `"GLOBAL"`. Otherwise `stance = IRRELEVANT (3)`.
+   - **Incident Window Overlap**: `[observation.start_time, observation.end_time]` must overlap with `[incident.window_start, incident.window_end]`. Otherwise `stance = IRRELEVANT (3)`.
+
+---
+
 ## Input Boundaries & Resource Limits
 
+- **Attestor Address**: 42 ASCII hexadecimal characters (`0x...`).
 - **Service Name**: 1 to 64 ASCII characters.
 - **Endpoint ID**: 1 to 64 ASCII characters.
 - **Covered Region**: 1 to 64 ASCII characters.
@@ -22,33 +43,6 @@ The `AttestedSLAIncidentResolver` is an Intelligent Contract primitive built on 
 
 ---
 
-## Source Model
-
-Each observation receipt relies on an immutable multi-gateway source record:
-
-| Field | Validation Rule |
-| --- | --- |
-| `source_key` | Submitter's identifier for the telemetry provider or monitor. |
-| `source_type` | Telemetry type (e.g., `LOG`, `METRIC`, `STATUS_PAGE`). |
-| `kind` | `IPFS` or `ARWEAVE`. |
-| `immutable_id` | IPFS CID or Arweave Transaction Hash. |
-| `primary_url` | Primary HTTPS gateway (e.g. `https://gateway.ipfs.io/ipfs/{CID}`). |
-| `fallback_url` | Fallback HTTPS gateway (e.g. `https://cloudflare-ipfs.com/ipfs/{CID}`). Must have a different domain origin from primary. |
-
----
-
-## Storage Invariants
-
-1. `policy_count`: Strict append-only counter for SLA policies.
-2. `incident_count`: Strict append-only counter for registered incidents.
-3. `observation_count`: Strict append-only counter for submitted observations.
-4. `policies`: `TreeMap[u256, PolicyRecord]` mapping `policy_id` to policy.
-5. `incidents`: `TreeMap[u256, IncidentRecord]` mapping `incident_id` to incident.
-6. `observations`: `TreeMap[u256, ObservationRecord]` mapping `observation_id` to observation.
-7. `seen_sources`: `TreeMap[str, bool]` mapping `{incident_id}:{source_key}:{immutable_id}` to prevent duplicate submission of the same evidence receipt.
-
----
-
 ## Settlement Decision Matrix
 
 The final incident verdict is calculated **deterministically** from attested observation facts:
@@ -58,14 +52,12 @@ The final incident verdict is calculated **deterministically** from attested obs
 | `u256(1)` | `NO_VIOLATION` | Attested observations show no outage or irrelevant events. |
 | `u256(2)` | `SLA_BREACH` | Total supporting outage duration >= `max_outage_minutes` AND max severity >= `severity_threshold`. |
 | `u256(3)` | `PARTIAL_BREACH` | Outage detected but supporting duration or severity is below policy threshold. |
-| `u256(4)` | `INSUFFICIENT_EVIDENCE` | Zero attested observations exist OR all dual gateways returned `UNAVAILABLE`. |
+| `u256(4)` | `INSUFFICIENT_EVIDENCE` | Zero valid observations OR all dual gateways returned `UNAVAILABLE`. |
 | `u256(5)` | `CONTRADICTORY_OBSERVATIONS` | Material `SUPPORTS_OUTAGE` and `CONTRADICTS_OUTAGE` observations co-exist for the same incident window. |
 
 ---
 
 ## Validator Signature & Consensus Binding Matrix
-
-To ensure validators agree on substantive semantic facts rather than superficial JSON formatting, the contract constructs a canonical signature:
 
 ```text
 OBS:{observation_id}|SRC:{source_key}:{immutable_id}|GW:{gateway_used}|TRUNC:{truncated}|EP:{normalized_endpoint}|START:{normalized_start_time}|END:{normalized_end_time}|DUR:{duration_minutes}|REG:{affected_region}|SEV:{severity}|STANCE:{stance}|DIAG:{diagnostic_text}

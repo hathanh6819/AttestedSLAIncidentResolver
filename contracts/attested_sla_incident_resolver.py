@@ -6,6 +6,38 @@ import json
 import typing
 from dataclasses import dataclass
 
+_HEX_CHARS = set("0123456789abcdefABCDEF")
+
+
+def _is_valid_hex_address(hex_str: str) -> bool:
+    if not isinstance(hex_str, str) or len(hex_str) != 42:
+        return False
+    if not (hex_str.startswith("0x") or hex_str.startswith("0X")):
+        return False
+    for c in hex_str[2:]:
+        if c not in _HEX_CHARS:
+            return False
+    return True
+
+
+def _coerce_hex_attr(obj) -> str:
+    for name in ("as_hex", "to_hex"):
+        if hasattr(obj, name):
+            v = getattr(obj, name)
+            try:
+                return v() if callable(v) else str(v)
+            except Exception:
+                continue
+    return str(obj)
+
+
+def _get_sender_hex() -> str:
+    if hasattr(gl, "message") and hasattr(gl.message, "sender_address") and gl.message.sender_address is not None:
+        return _coerce_hex_attr(gl.message.sender_address).lower()
+    elif hasattr(gl, "message") and hasattr(gl.message, "sender") and gl.message.sender is not None:
+        return _coerce_hex_attr(gl.message.sender).lower()
+    return "0x0000000000000000000000000000000000000000"
+
 
 def extract_host(url: str) -> str:
     stripped = url.replace("https://", "").replace("http://", "")
@@ -34,6 +66,7 @@ class PolicyRecord:
 class IncidentRecord:
     incident_id: u256
     policy_id: u256
+    opened_by: str
     window_start_minutes: u256
     window_end_minutes: u256
     summary: str
@@ -88,6 +121,7 @@ class Contract(gl.Contract):
     @gl.public.write
     def create_policy(
         self,
+        attestor_address: str,
         service_name: str,
         endpoint_id: str,
         required_uptime_percentage: u256,
@@ -96,6 +130,9 @@ class Contract(gl.Contract):
         covered_region: str,
         sla_source_uri: str,
     ) -> u256:
+        caller = _get_sender_hex()
+        if not _is_valid_hex_address(attestor_address):
+            raise UserError("Attestor address must be a valid 42-character hex address")
         if len(service_name) == 0 or len(service_name) > 64:
             raise UserError("Service name must be between 1 and 64 characters")
         if len(endpoint_id) == 0 or len(endpoint_id) > 64:
@@ -112,8 +149,8 @@ class Contract(gl.Contract):
         new_policy_id = u256(self.policy_count + u256(1))
         record = PolicyRecord(
             policy_id=new_policy_id,
-            owner="0xOwner",
-            attestor="0xAttestor",
+            owner=caller,
+            attestor=attestor_address.lower(),
             service_name=service_name,
             endpoint_id=endpoint_id,
             required_uptime_percentage=required_uptime_percentage,
@@ -137,6 +174,12 @@ class Contract(gl.Contract):
     ) -> u256:
         if policy_id not in self.policies:
             raise UserError("Policy not found")
+        
+        pol = self.policies[policy_id]
+        caller = _get_sender_hex()
+        if caller != pol.owner and caller != pol.attestor:
+            raise UserError("Only policy owner or authorized attestor can open an incident")
+
         if window_end_minutes < window_start_minutes:
             raise UserError("Window end time must be greater than or equal to start time")
         if len(summary) == 0 or len(summary) > 256:
@@ -146,6 +189,7 @@ class Contract(gl.Contract):
         record = IncidentRecord(
             incident_id=new_incident_id,
             policy_id=policy_id,
+            opened_by=caller,
             window_start_minutes=window_start_minutes,
             window_end_minutes=window_end_minutes,
             summary=summary,
@@ -175,6 +219,8 @@ class Contract(gl.Contract):
         inc = self.incidents[incident_id]
         if inc.status != u256(1):
             raise UserError("Cannot submit observations to a settled incident")
+
+        caller = _get_sender_hex()
 
         if len(source_key) == 0 or len(source_key) > 64:
             raise UserError("Source key must be between 1 and 64 characters")
@@ -212,7 +258,7 @@ class Contract(gl.Contract):
             immutable_id=immutable_id,
             primary_url=primary_url,
             fallback_url=fallback_url,
-            submitter="0xSubmitter",
+            submitter=caller,
             status=u256(1),  # SUBMITTED
             gateway_used="NONE",
             fetched_chars=u256(0),
@@ -249,11 +295,25 @@ class Contract(gl.Contract):
         if inc.status != u256(1):
             raise UserError("Cannot attest observation for a settled incident")
 
+        pol_id = inc.policy_id
+        if pol_id not in self.policies:
+            raise UserError("Associated policy not found")
+        pol = self.policies[pol_id]
+
+        caller = _get_sender_hex()
+        if caller != pol.attestor and caller != pol.owner:
+            raise UserError("Only designated attestor or policy owner can attest observations")
+
         url_pri = obs.primary_url
         url_fb = obs.fallback_url
         src_key = obs.source_key
         imm_id = obs.immutable_id
         obs_kind = obs.kind
+
+        pol_endpoint = pol.endpoint_id
+        pol_region = pol.covered_region
+        inc_win_start = int(inc.window_start_minutes)
+        inc_win_end = int(inc.window_end_minutes)
 
         def run() -> str:
             body = ""
@@ -302,6 +362,8 @@ class Contract(gl.Contract):
                 + f"Receipt Kind: {obs_kind}\n"
                 + f"Source Key: {src_key}\n"
                 + f"Immutable ID: {imm_id}\n"
+                + f"Policy Target Endpoint: {pol_endpoint}\n"
+                + f"Policy Covered Region: {pol_region}\n"
                 + f"Fetched Evidence Text:\n{body_bounded}\n\n"
                 + "Classify facts and respond ONLY with valid JSON matching this schema:\n"
                 + "{\n"
@@ -341,11 +403,15 @@ class Contract(gl.Contract):
         fetched_chars_val = int(exec_payload.get("fetched_chars", 0))
         truncated_flag = bool(exec_payload.get("truncated", False))
 
-        norm_ep = str(exec_payload.get("normalized_endpoint", "UNKNOWN"))
-        norm_start = u256(int(exec_payload.get("normalized_start_time", 0)))
-        norm_end = u256(int(exec_payload.get("normalized_end_time", 0)))
-        dur_mins = u256(int(exec_payload.get("duration_minutes", 0)))
-        aff_region = str(exec_payload.get("affected_region", "GLOBAL"))
+        norm_ep = str(exec_payload.get("normalized_endpoint", "UNKNOWN")).strip()
+        norm_start_val = int(exec_payload.get("normalized_start_time", 0))
+        norm_end_val = int(exec_payload.get("normalized_end_time", 0))
+        dur_mins_val = int(exec_payload.get("duration_minutes", 0))
+        aff_region = str(exec_payload.get("affected_region", "GLOBAL")).strip()
+
+        norm_start = u256(norm_start_val if norm_start_val >= 0 else 0)
+        norm_end = u256(norm_end_val if norm_end_val >= 0 else 0)
+        dur_mins = u256(dur_mins_val if dur_mins_val >= 0 else 0)
 
         sev_str = str(exec_payload.get("severity", "LOW")).upper()
         if sev_str == "CRITICAL":
@@ -357,15 +423,28 @@ class Contract(gl.Contract):
 
         stance_str = str(exec_payload.get("stance", "IRRELEVANT")).upper()
         if stance_str == "SUPPORTS_OUTAGE":
-            stance_code = u256(1)
+            raw_stance_code = u256(1)
         elif stance_str == "CONTRADICTS_OUTAGE":
-            stance_code = u256(2)
+            raw_stance_code = u256(2)
         elif stance_str == "UNAVAILABLE":
-            stance_code = u256(4)
+            raw_stance_code = u256(4)
         else:
-            stance_code = u256(3)
+            raw_stance_code = u256(3)
 
         diag_text = str(exec_payload.get("diagnostic_text", ""))[:256]
+
+        # Enforce Cross-Field Invariant Checks against Policy and Incident Window
+        stance_code = raw_stance_code
+        if raw_stance_code in [u256(1), u256(2)]:
+            if norm_ep.lower() != pol_endpoint.lower():
+                stance_code = u256(3)  # IRRELEVANT due to endpoint mismatch
+                diag_text = f"IRRELEVANT: Endpoint mismatch ({norm_ep} != {pol_endpoint})"[:256]
+            elif aff_region.lower() != pol_region.lower() and aff_region.lower() != "global":
+                stance_code = u256(3)  # IRRELEVANT due to region mismatch
+                diag_text = f"IRRELEVANT: Region mismatch ({aff_region} != {pol_region})"[:256]
+            elif norm_end_val < inc_win_start or norm_start_val > inc_win_end:
+                stance_code = u256(3)  # IRRELEVANT due to window mismatch
+                diag_text = f"IRRELEVANT: Timestamps outside incident window [{inc_win_start}, {inc_win_end}]"[:256]
 
         val_sig = (
             f"OBS:{observation_id}|"
@@ -414,6 +493,13 @@ class Contract(gl.Contract):
 
         pol = self.policies[policy_id]
 
+        caller = _get_sender_hex()
+        if caller != pol.owner and caller != pol.attestor:
+            raise UserError("Only policy owner or authorized attestor can settle incident")
+
+        # Settlement Readiness Enforcement: Check for pending submitted observations
+        total_obs_for_incident = 0
+        pending_submitted_count = 0
         attested_count = 0
         unavailable_count = 0
         supports_count = 0
@@ -426,7 +512,10 @@ class Contract(gl.Contract):
             if obs_id in self.observations:
                 o = self.observations[obs_id]
                 if o.incident_id == incident_id:
-                    if o.status == u256(2) or o.status == u256(3):
+                    total_obs_for_incident += 1
+                    if o.status == u256(1):
+                        pending_submitted_count += 1
+                    elif o.status == u256(2) or o.status == u256(3):
                         attested_count += 1
                         if o.stance == u256(4):
                             unavailable_count += 1
@@ -439,7 +528,13 @@ class Contract(gl.Contract):
                             if int(o.severity) >= int(pol.severity_threshold):
                                 contradicts_count += 1
 
-        # Deterministic settlement state machine
+        if total_obs_for_incident == 0:
+            raise UserError("Cannot settle incident: no observation receipts have been submitted")
+
+        if pending_submitted_count > 0:
+            raise UserError(f"Cannot settle incident: {pending_submitted_count} observation(s) are pending attestation")
+
+        # Deterministic settlement state machine over validated cross-field facts
         if attested_count == 0:
             final_verdict = u256(4)  # INSUFFICIENT_EVIDENCE
         elif unavailable_count > 0 and supports_count == 0:
@@ -490,6 +585,7 @@ class Contract(gl.Contract):
         return {
             "incident_id": str(inc.incident_id),
             "policy_id": str(inc.policy_id),
+            "opened_by": inc.opened_by,
             "window_start_minutes": str(inc.window_start_minutes),
             "window_end_minutes": str(inc.window_end_minutes),
             "summary": inc.summary,

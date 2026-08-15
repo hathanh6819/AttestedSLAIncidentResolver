@@ -16,10 +16,11 @@ Service Level Agreements (SLAs) govern infrastructure providers, RPC nodes, orac
 
 Unlike generic document review or locked-artifact approval primitives, **AttestedSLAIncidentResolver** uses a **staged attestation and deterministic settlement architecture**:
 
-- **No Single-Bundle Review**: SLA policies exist independently of incidents. Multiple telemetry providers submit individual observation receipts per incident over time.
+- **Real Caller Identification & Authority Guards**: Automatically binds `owner` and `submitter` from sender address, requires authorized `attestor` address, and enforces access control on `open_incident`, `attest_observation`, and `settle_incident`.
+- **Settlement Readiness Rule**: Incidents cannot be settled prematurely while observation receipts are pending attestation.
+- **Cross-Field Invariant Enforcement**: Observation facts are automatically verified against policy endpoints, covered regions, and incident timestamp windows. Mismatched observations are flagged as `IRRELEVANT`.
 - **Fact Classification Only**: GenLayer validators classify bounded observation facts (duration, region, severity, stance, endpoints). The LLM is **explicitly forbidden** from deciding the final operational SLA breach verdict.
 - **Deterministic Settlement State Machine**: The contract calculates `NO_VIOLATION`, `SLA_BREACH`, `PARTIAL_BREACH`, `INSUFFICIENT_EVIDENCE`, or `CONTRADICTORY_OBSERVATIONS` mathematically by comparing aggregated attested facts against policy thresholds.
-- **Strict Multi-Gateway Sourcing**: Requires dual HTTPS gateways (IPFS / Arweave) with distinct origin domains.
 
 ---
 
@@ -27,20 +28,20 @@ Unlike generic document review or locked-artifact approval primitives, **Atteste
 
 ### Write Methods
 
-- **`create_policy(service_name, endpoint_id, required_uptime_percentage, max_outage_minutes, severity_threshold, covered_region, sla_source_uri) -> u256`**
-  Creates an SLA policy with threshold parameters. Returns `policy_id`.
+- **`create_policy(attestor_address, service_name, endpoint_id, required_uptime_percentage, max_outage_minutes, severity_threshold, covered_region, sla_source_uri) -> u256`**
+  Creates an SLA policy with caller as `owner` and assigns designated `attestor`. Returns `policy_id`.
 
 - **`open_incident(policy_id, window_start_minutes, window_end_minutes, summary) -> u256`**
-  Opens a suspected incident window under a policy. Returns `incident_id`.
+  Opens a suspected incident window under a policy (caller must be owner or attestor). Returns `incident_id`.
 
 - **`submit_observation(incident_id, source_key, source_type, kind, immutable_id, primary_url, fallback_url) -> u256`**
-  Appends an immutable observation receipt (IPFS / Arweave) to an open incident. Returns `observation_id`.
+  Appends an immutable observation receipt (IPFS / Arweave) to an open incident. Records caller as `submitter`. Returns `observation_id`.
 
 - **`attest_observation(observation_id) -> u256`**
-  Executes non-deterministic web retrieval and LLM fact classification under `gl.eq_principle.strict_eq`. Returns `observation_id`.
+  Executes non-deterministic web retrieval and LLM fact classification under `gl.eq_principle.strict_eq`. Enforces cross-field matching against policy parameters. Returns `observation_id`.
 
 - **`settle_incident(incident_id) -> u256`**
-  Deterministically derives final incident verdict from attested observation facts against policy thresholds. Returns `final_verdict` code.
+  Enforces settlement readiness and deterministically derives final incident verdict from attested facts against policy thresholds. Returns `final_verdict` code.
 
 ### View Methods
 
@@ -56,16 +57,16 @@ Unlike generic document review or locked-artifact approval primitives, **Atteste
 ```text
 [ create_policy ] ───► [ Policy Created ]
                              │
-                             ▼ (open_incident)
+                             ▼ (open_incident - owner/attestor only)
                       [ Incident OPEN ] ◄──────────────┐
                              │                         │ (submit_observation)
                              ▼                         │
                    [ submit_observation ] ─────────────┘
                              │
-                             ▼ (attest_observation)
-                   [ observation ATTESTED ]
+                             ▼ (attest_observation - attestor/owner only)
+                   [ observation ATTESTED / IRRELEVANT ]
                              │
-                             ▼ (settle_incident)
+                             ▼ (settle_incident - readiness check)
                      [ Incident SETTLED ]
                              │
                              ▼
@@ -78,11 +79,11 @@ Unlike generic document review or locked-artifact approval primitives, **Atteste
 
 1. **Meaning, Not JSON Formatting**: Consensus is achieved when validators agree on substantive observation facts (duration minutes, start/end timestamps, affected region, severity, stance, normalized diagnostic summary).
 2. **Deterministic Settlement Rules**:
-   - `INSUFFICIENT_EVIDENCE` (4): Zero attested observations exist or all dual gateways failed.
+   - `INSUFFICIENT_EVIDENCE` (4): Zero valid observations exist or all dual gateways failed.
    - `CONTRADICTORY_OBSERVATIONS` (5): Material outage and contradiction observations co-exist for the same window.
    - `SLA_BREACH` (2): Total supporting outage duration >= `max_outage_minutes` AND severity >= `severity_threshold`.
    - `PARTIAL_BREACH` (3): Outage detected but below threshold.
-   - `NO_VIOLATION` (1): Telemetry confirms normal operation.
+   - `NO_VIOLATION` (1): Telemetry confirms normal operation or only irrelevant events.
 
 ---
 
@@ -129,5 +130,4 @@ python tests/test_contract.py
 ## Deployment Status
 
 - **GitHub Repository**: [`https://github.com/hathanh6819/AttestedSLAIncidentResolver`](https://github.com/hathanh6819/AttestedSLAIncidentResolver)
-- **Deployed Contract Address**: [`0xc901BAF01E8b1aE48EaA4d3Dd7178692eEFf4759`](file:///d:/Genlayer%20Dino/AttestedSLAIncidentResolver/evidence/deployed_address.txt)
-- **Deployment Status**: `FINALIZED` on GenLayer Studio Network.
+- **Deployment Status**: Updated for resubmission following Steward feedback.

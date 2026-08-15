@@ -1,5 +1,6 @@
 {
   "policy": {
+    "attestor_address": "0x2222222222222222222222222222222222222222",
     "service_name": "Web3 RPC Gateway Node",
     "endpoint_id": "/v1/mainnet/rpc",
     "required_uptime_percentage": 99,
