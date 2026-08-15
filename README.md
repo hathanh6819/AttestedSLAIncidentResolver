@@ -130,12 +130,12 @@ python tests/test_contract.py
 ## Deployment Status & On-Chain Lifecycle Evidence
 
 - **GitHub Repository**: [`https://github.com/hathanh6819/AttestedSLAIncidentResolver`](https://github.com/hathanh6819/AttestedSLAIncidentResolver)
-- **Deployed Contract Address**: [`0xf4fe0076CA66dC58c5327c3d9A355c5D1f93c87B`](https://explorer-studio.genlayer.com/address/0xf4fe0076CA66dC58c5327c3d9A355c5D1f93c87B)
+- **Deployed Contract Address**: [`0x14eE23f8DAC4F81504Ea63713BAce9e65Fbb5229`](https://explorer-studio.genlayer.com/address/0x14eE23f8DAC4F81504Ea63713BAce9e65Fbb5229)
 - **Creator Address**: `0xa365F55A3bf352767bc5c5739FfDDAee8FcF3a19`
-- **Deployment Status**: `FINALIZED` on GenLayer Studionet (Chain ID 61999) with full 6-transaction lifecycle history verified on GenLayer Explorer (100% SUCCESS):
-  1. `deploy_contract`: [`0xf4fe0076...`](https://explorer-studio.genlayer.com/address/0xf4fe0076CA66dC58c5327c3d9A355c5D1f93c87B) (`SUCCESS`, `Accepted`)
-  2. `create_policy`: [`0xdbffd75e...`](https://explorer-studio.genlayer.com/tx/0xdbffd75e1971801619cb204108863230f8c97de6d43cb6d52e55c68c33f3f530) (`SUCCESS`, `Accepted`)
-  3. `open_incident`: [`0x7a1a8974...`](https://explorer-studio.genlayer.com/tx/0x7a1a8974e68b90c087f4adee7a95b9bbcbcccee69e561b0c80a1b5e9dac3fd8b) (`SUCCESS`, `Accepted`)
-  4. `submit_observation`: [`0x2d87caef...`](https://explorer-studio.genlayer.com/tx/0x2d87caefab4e3e0e569657d1e0d081fc5fcdf3f1cc0380fa0db0bb73da0d55a3) (`SUCCESS`, `Accepted`)
-  5. `attest_observation`: [`0xb03453c9...`](https://explorer-studio.genlayer.com/tx/0xb03453c98ecab128ea69e102d55afd9c035cb7686f1757fd0fc93a5dc1d1fc6c) (`SUCCESS`, `Accepted`)
-  6. `settle_incident`: [`0x491d0a15...`](https://explorer-studio.genlayer.com/tx/0x491d0a150b4b29a810414d5dd5ca8dca25585e8b0829ec425e717010e97f4023) (`SUCCESS`, `Accepted`)
+- **Deployment Status**: `FINALIZED` on GenLayer Studionet (Chain ID 61999) with full 6-transaction lifecycle history verified on GenLayer Explorer (100% SUCCESS and MAJORITY_AGREE Consensus):
+  1. `deploy_contract`: [`0x14eE23f8...`](https://explorer-studio.genlayer.com/address/0x14eE23f8DAC4F81504Ea63713BAce9e65Fbb5229) (`SUCCESS`, `Accepted`)
+  2. `create_policy`: [`0x6e4eb866...`](https://explorer-studio.genlayer.com/tx/0x6e4eb866d6f4723b66215fbfd170f062f98dc89f0d509db6c1b1808200d44ea2) (`SUCCESS`, `Accepted`)
+  3. `open_incident`: [`0x05adbf7d...`](https://explorer-studio.genlayer.com/tx/0x05adbf7d74cfa555d54c86270e3459fe0de03cb695225bc49136bdf6ea3d414b) (`SUCCESS`, `Accepted`)
+  4. `submit_observation`: [`0x27d4380f...`](https://explorer-studio.genlayer.com/tx/0x27d4380f0eaf2449b3770968f080972e45cd66d95c33e0e6b994ac400054464e) (`SUCCESS`, `Accepted`)
+  5. `attest_observation`: [`0x8a1440da...`](https://explorer-studio.genlayer.com/tx/0x8a1440daff4eeef60edeef084e171c5d84cf6d6db4ec9daba2cb835a0915f18e) (`SUCCESS`, `Accepted`)
+  6. `settle_incident`: [`0x2ea168a9...`](https://explorer-studio.genlayer.com/tx/0x2ea168a9ef9e9b8382b10c6d90e97812512b7e05482527d1323356c76c51bda2) (`SUCCESS`, `Accepted`)
