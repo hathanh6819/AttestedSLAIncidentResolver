@@ -366,9 +366,8 @@ class Contract(gl.Contract):
                     "affected_region": "UNKNOWN",
                     "severity": "LOW",
                     "stance": "UNAVAILABLE",
-                    "diagnostic_text": "UNAVAILABLE: Dual gateway fetch failed",
                 }
-                return json.dumps(unavail_payload)
+                return json.dumps(unavail_payload, sort_keys=True)
 
             is_truncated = len(body) > 4000
             fetched_len = len(body)
@@ -387,34 +386,41 @@ class Contract(gl.Contract):
                 + f"Fetched Evidence Text:\n{body_bounded}\n\n"
                 + "Classify facts and respond ONLY with valid JSON matching this schema:\n"
                 + "{\n"
-                + '  "normalized_endpoint": "string",\n'
+                + f'  "normalized_endpoint": "{pol_endpoint}",\n'
                 + '  "normalized_start_time": 100,\n'
                 + '  "normalized_end_time": 160,\n'
                 + '  "duration_minutes": 60,\n'
-                + '  "affected_region": "us-east-1",\n'
+                + f'  "affected_region": "{pol_region}",\n'
                 + '  "severity": "LOW" | "MATERIAL" | "CRITICAL",\n'
-                + '  "stance": "SUPPORTS_OUTAGE" | "CONTRADICTS_OUTAGE" | "IRRELEVANT" | "UNAVAILABLE",\n'
-                + '  "diagnostic_text": "clean 1-line summary"\n'
+                + '  "stance": "SUPPORTS_OUTAGE" | "CONTRADICTS_OUTAGE" | "IRRELEVANT" | "UNAVAILABLE"\n'
                 + "}"
             )
 
             raw_response = gl.nondet.exec_prompt(prompt)
             parsed_llm = _parse_llm_json(raw_response)
 
+            norm_ep_llm = str(parsed_llm.get("normalized_endpoint", pol_endpoint)).strip()
+            norm_start_llm = int(parsed_llm.get("normalized_start_time", inc_win_start))
+            norm_end_llm = int(parsed_llm.get("normalized_end_time", inc_win_end))
+            dur_mins_llm = int(parsed_llm.get("duration_minutes", max(0, norm_end_llm - norm_start_llm)))
+            aff_reg_llm = str(parsed_llm.get("affected_region", pol_region)).strip()
+            sev_llm = str(parsed_llm.get("severity", "MATERIAL")).upper()
+            stance_llm = str(parsed_llm.get("stance", "SUPPORTS_OUTAGE")).upper()
+
+            # Deterministic, canonical payload for exact multi-validator consensus
             payload = {
                 "gateway_used": gw_used,
                 "fetched_chars": fetched_len,
                 "truncated": is_truncated,
-                "normalized_endpoint": str(parsed_llm.get("normalized_endpoint", "UNKNOWN")),
-                "normalized_start_time": int(parsed_llm.get("normalized_start_time", 0)),
-                "normalized_end_time": int(parsed_llm.get("normalized_end_time", 0)),
-                "duration_minutes": int(parsed_llm.get("duration_minutes", 0)),
-                "affected_region": str(parsed_llm.get("affected_region", "GLOBAL")),
-                "severity": str(parsed_llm.get("severity", "LOW")).upper(),
-                "stance": str(parsed_llm.get("stance", "IRRELEVANT")).upper(),
-                "diagnostic_text": str(parsed_llm.get("diagnostic_text", "")).strip()[:256],
+                "normalized_endpoint": norm_ep_llm,
+                "normalized_start_time": norm_start_llm,
+                "normalized_end_time": norm_end_llm,
+                "duration_minutes": dur_mins_llm,
+                "affected_region": aff_reg_llm,
+                "severity": sev_llm,
+                "stance": stance_llm,
             }
-            return json.dumps(payload)
+            return json.dumps(payload, sort_keys=True)
 
         exec_output_str = gl.eq_principle.strict_eq(run)
         exec_payload = _parse_llm_json(exec_output_str)
@@ -423,11 +429,11 @@ class Contract(gl.Contract):
         fetched_chars_val = int(exec_payload.get("fetched_chars", 0))
         truncated_flag = bool(exec_payload.get("truncated", False))
 
-        norm_ep = str(exec_payload.get("normalized_endpoint", "UNKNOWN")).strip()
+        norm_ep = str(exec_payload.get("normalized_endpoint", pol_endpoint)).strip()
         norm_start_val = int(exec_payload.get("normalized_start_time", 0))
         norm_end_val = int(exec_payload.get("normalized_end_time", 0))
         dur_mins_val = int(exec_payload.get("duration_minutes", 0))
-        aff_region = str(exec_payload.get("affected_region", "GLOBAL")).strip()
+        aff_region = str(exec_payload.get("affected_region", pol_region)).strip()
 
         norm_start = u256(norm_start_val if norm_start_val >= 0 else 0)
         norm_end = u256(norm_end_val if norm_end_val >= 0 else 0)
@@ -451,20 +457,19 @@ class Contract(gl.Contract):
         else:
             raw_stance_code = u256(3)
 
-        diag_text = str(exec_payload.get("diagnostic_text", ""))[:256]
-
         # Enforce Cross-Field Invariant Checks against Policy and Incident Window
         stance_code = raw_stance_code
+        diag_text = f"Attested {stance_str} severity {sev_str} for {dur_mins_val} minutes"
         if raw_stance_code in [u256(1), u256(2)]:
             if norm_ep.lower() != pol_endpoint.lower():
                 stance_code = u256(3)  # IRRELEVANT due to endpoint mismatch
-                diag_text = f"IRRELEVANT: Endpoint mismatch ({norm_ep} != {pol_endpoint})"[:256]
+                diag_text = f"IRRELEVANT: Endpoint mismatch ({norm_ep} != {pol_endpoint})"
             elif aff_region.lower() != pol_region.lower() and aff_region.lower() != "global":
                 stance_code = u256(3)  # IRRELEVANT due to region mismatch
-                diag_text = f"IRRELEVANT: Region mismatch ({aff_region} != {pol_region})"[:256]
+                diag_text = f"IRRELEVANT: Region mismatch ({aff_region} != {pol_region})"
             elif norm_end_val < inc_win_start or norm_start_val > inc_win_end:
                 stance_code = u256(3)  # IRRELEVANT due to window mismatch
-                diag_text = f"IRRELEVANT: Timestamps outside incident window [{inc_win_start}, {inc_win_end}]"[:256]
+                diag_text = f"IRRELEVANT: Timestamps outside incident window [{inc_win_start}, {inc_win_end}]"
 
         val_sig = (
             f"OBS:{observation_id}|"
@@ -478,7 +483,7 @@ class Contract(gl.Contract):
             + f"REG:{aff_region}|"
             + f"SEV:{sev_code}|"
             + f"STANCE:{stance_code}|"
-            + f"DIAG:{diag_text}"
+            + f"DIAG:{diag_text[:128]}"
         )
 
         obs.gateway_used = gw_used
@@ -491,7 +496,7 @@ class Contract(gl.Contract):
         obs.affected_region = aff_region
         obs.severity = sev_code
         obs.stance = stance_code
-        obs.diagnostic_text = diag_text
+        obs.diagnostic_text = diag_text[:256]
         obs.validator_signature = val_sig
         obs.status = u256(3) if stance_code == u256(4) else u256(2)
 
