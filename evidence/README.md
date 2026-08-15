@@ -5,7 +5,7 @@ This folder holds finalized deployment artifacts and transaction evidence for th
 ## Deployment Information
 
 - **Contract Name**: AttestedSLAIncidentResolver
-- **Deployed Address**: `0xc901BAF01E8b1aE48EaA4d3Dd7178692eEFf4759`
+- **Deployed Address**: `0x54f3d11c5e4F48D971710bAA3FF18798c93d9636`
 - **GenLayer Studio Status**: `FINALIZED`
 - **Compiler Version**: `# v0.2.16`
 - **Runner Dependency**: `py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6`
