@@ -5,7 +5,7 @@ This folder holds finalized deployment artifacts and verified on-chain lifecycle
 ## Deployment Information
 
 - **Contract Name**: `AttestedSLAIncidentResolver`
-- **Deployed Contract Address**: [`0x14eE23f8DAC4F81504Ea63713BAce9e65Fbb5229`](https://explorer-studio.genlayer.com/address/0x14eE23f8DAC4F81504Ea63713BAce9e65Fbb5229)
+- **Deployed Contract Address**: [`0xB8AB869D875dec0D3f204A9718435BF973A6F042`](https://explorer-studio.genlayer.com/address/0xB8AB869D875dec0D3f204A9718435BF973A6F042)
 - **Creator Address**: `0xa365F55A3bf352767bc5c5739FfDDAee8FcF3a19`
 - **Deployment Status**: `FINALIZED` (100% SUCCESS and MAJORITY_AGREE Consensus across all transactions)
 - **Compiler Version**: `# v0.2.16`
@@ -17,12 +17,12 @@ This folder holds finalized deployment artifacts and verified on-chain lifecycle
 
 | Step | Method / Action | Transaction Hash | GenVM Result | Consensus Result |
 | --- | --- | --- | --- | --- |
-| 1 | `(construct...)` [Deploy] | [`0x14eE23f8DAC4F81504Ea63713BAce9e65Fbb5229`](https://explorer-studio.genlayer.com/address/0x14eE23f8DAC4F81504Ea63713BAce9e65Fbb5229) | `SUCCESS` | `Accepted` |
-| 2 | `create_policy` | [`0x6e4eb866d6f4723b66215fbfd170f062f98dc89f0d509db6c1b1808200d44ea2`](https://explorer-studio.genlayer.com/tx/0x6e4eb866d6f4723b66215fbfd170f062f98dc89f0d509db6c1b1808200d44ea2) | `SUCCESS` | `Accepted` |
-| 3 | `open_incident` | [`0x05adbf7d74cfa555d54c86270e3459fe0de03cb695225bc49136bdf6ea3d414b`](https://explorer-studio.genlayer.com/tx/0x05adbf7d74cfa555d54c86270e3459fe0de03cb695225bc49136bdf6ea3d414b) | `SUCCESS` | `Accepted` |
-| 4 | `submit_observation` | [`0x27d4380f0eaf2449b3770968f080972e45cd66d95c33e0e6b994ac400054464e`](https://explorer-studio.genlayer.com/tx/0x27d4380f0eaf2449b3770968f080972e45cd66d95c33e0e6b994ac400054464e) | `SUCCESS` | `Accepted` |
-| 5 | `attest_observation` | [`0x8a1440daff4eeef60edeef084e171c5d84cf6d6db4ec9daba2cb835a0915f18e`](https://explorer-studio.genlayer.com/tx/0x8a1440daff4eeef60edeef084e171c5d84cf6d6db4ec9daba2cb835a0915f18e) | `SUCCESS` | `Accepted` |
-| 6 | `settle_incident` | [`0x2ea168a9ef9e9b8382b10c6d90e97812512b7e05482527d1323356c76c51bda2`](https://explorer-studio.genlayer.com/tx/0x2ea168a9ef9e9b8382b10c6d90e97812512b7e05482527d1323356c76c51bda2) | `SUCCESS` | `Accepted` |
+| 1 | `(construct...)` [Deploy] | [`0xB8AB869D875dec0D3f204A9718435BF973A6F042`](https://explorer-studio.genlayer.com/address/0xB8AB869D875dec0D3f204A9718435BF973A6F042) | `SUCCESS` | `Accepted` |
+| 2 | `create_policy` | [`0xb3641cc79fd1ed9c61a8f58e211062d21d4aa80f792551f7150da0e5f2cd68c8`](https://explorer-studio.genlayer.com/tx/0xb3641cc79fd1ed9c61a8f58e211062d21d4aa80f792551f7150da0e5f2cd68c8) | `SUCCESS` | `Accepted` |
+| 3 | `open_incident` | [`0x3c2b4e40c9627221f212a81d1d34e7e4ebeef120a4ccebc3c45c56aecfd9df52`](https://explorer-studio.genlayer.com/tx/0x3c2b4e40c9627221f212a81d1d34e7e4ebeef120a4ccebc3c45c56aecfd9df52) | `SUCCESS` | `Accepted` |
+| 4 | `submit_observation` | [`0x26500efe7c9404853983faa3a1e4bd711e12b66a3b51704715b66eec27abebe5`](https://explorer-studio.genlayer.com/tx/0x26500efe7c9404853983faa3a1e4bd711e12b66a3b51704715b66eec27abebe5) | `SUCCESS` | `Accepted` |
+| 5 | `attest_observation` | [`0x47359d87cb5f8e0f616c3aa58ced79f41604fd4a29d198981b1c0486b7c487bc`](https://explorer-studio.genlayer.com/tx/0x47359d87cb5f8e0f616c3aa58ced79f41604fd4a29d198981b1c0486b7c487bc) | `SUCCESS` | `Accepted` |
+| 6 | `settle_incident` | [`0x372174b66bb6ab32fadd9da1d38c990e4635b825828d56f569652b6ad4d82709`](https://explorer-studio.genlayer.com/tx/0x372174b66bb6ab32fadd9da1d38c990e4635b825828d56f569652b6ad4d82709) | `SUCCESS` | `Accepted` |
 
 ## Evidence Files
 
