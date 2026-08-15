@@ -39,6 +39,26 @@ def _get_sender_hex() -> str:
     return "0x0000000000000000000000000000000000000000"
 
 
+def _parse_llm_json(response_raw) -> dict:
+    if isinstance(response_raw, dict):
+        return response_raw
+    cleaned = str(response_raw).strip()
+    if cleaned.startswith("```json"):
+        cleaned = cleaned[7:]
+    elif cleaned.startswith("```"):
+        cleaned = cleaned[3:]
+    if cleaned.endswith("```"):
+        cleaned = cleaned[:-3]
+    cleaned = cleaned.strip()
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            return parsed
+        return {}
+    except Exception:
+        return {}
+
+
 def extract_host(url: str) -> str:
     stripped = url.replace("https://", "").replace("http://", "")
     parts = stripped.split("/")
@@ -379,7 +399,7 @@ class Contract(gl.Contract):
             )
 
             raw_response = gl.nondet.exec_prompt(prompt)
-            parsed_llm = json.loads(raw_response)
+            parsed_llm = _parse_llm_json(raw_response)
 
             payload = {
                 "gateway_used": gw_used,
@@ -397,7 +417,7 @@ class Contract(gl.Contract):
             return json.dumps(payload)
 
         exec_output_str = gl.eq_principle.strict_eq(run)
-        exec_payload = json.loads(exec_output_str)
+        exec_payload = _parse_llm_json(exec_output_str)
 
         gw_used = str(exec_payload.get("gateway_used", "NONE"))
         fetched_chars_val = int(exec_payload.get("fetched_chars", 0))
