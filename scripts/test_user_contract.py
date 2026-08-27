@@ -1,6 +1,7 @@
 import time
 import genlayer_py
 import sys
+import os
 
 TARGET_CONTRACT = "0x990426E42A2a322fb350F41A931d9C97aAD8f48B"
 
@@ -34,7 +35,10 @@ def main():
     target = sys.argv[1] if len(sys.argv) > 1 else TARGET_CONTRACT
     print(f"=== EXECUTING CLEAN 5-STEP LIFECYCLE ON FRESH USER CONTRACT: {target} ===")
     
-    caller = genlayer_py.create_account()
+    private_key = os.environ.get("ATTESTED_TEST_PRIVATE_KEY")
+    if not private_key:
+        raise RuntimeError("ATTESTED_TEST_PRIVATE_KEY is required; refusing ephemeral owner")
+    caller = genlayer_py.create_account(private_key)
     client = genlayer_py.create_client(chain=genlayer_py.studionet, account=caller)
     print(f"Caller & Owner & Attestor Account: {caller.address}")
     print("Funding caller account with 10 GEN...")
