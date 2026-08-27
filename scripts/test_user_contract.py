@@ -2,7 +2,7 @@ import time
 import genlayer_py
 import sys
 
-TARGET_CONTRACT = "0xB8AB869D875dec0D3f204A9718435BF973A6F042"
+TARGET_CONTRACT = "0x990426E42A2a322fb350F41A931d9C97aAD8f48B"
 
 def safe_call(fn, *args, **kwargs):
     for attempt in range(10):
@@ -123,8 +123,21 @@ def main():
     r4 = custom_wait_receipt(client, tx4)
     print(f"attest_observation Confirmed! Status: {r4.get('status')}")
 
-    # 5. settle_incident
-    print(f"\n[Step 5/5] Calling settle_incident for Incident 1 on {target}...")
+    # 5. close_observation_intake
+    print(f"\n[Step 5/6] Closing observation intake for Incident 1 on {target}...")
+    tx_close = safe_call(
+        client.write_contract,
+        address=target,
+        function_name="close_observation_intake",
+        account=caller,
+        args=[1]
+    )
+    print(f"close_observation_intake Tx Hash: {tx_close}")
+    r_close = custom_wait_receipt(client, tx_close)
+    print(f"close_observation_intake Confirmed! Status: {r_close.get('status')}")
+
+    # 6. settle_incident
+    print(f"\n[Step 6/6] Calling settle_incident for Incident 1 on {target}...")
     time.sleep(5)
     tx5 = safe_call(
         client.write_contract,
@@ -141,7 +154,7 @@ def main():
     verdict = safe_call(client.read_contract, address=target, function_name="get_incident_verdict", args=[1])
     print(f"\n==========================================================================")
     print(f">>> Incident 1 Final Settled Verdict: {verdict} <<<")
-    print(f">>> SUCCESS! ALL 5 LIFECYCLE TRANSACTIONS EXECUTED ON {target} <<<")
+    print(f">>> SUCCESS! ALL 6 LIFECYCLE TRANSACTIONS EXECUTED ON {target} <<<")
     print(f"Explorer URL: https://explorer-studio.genlayer.com/address/{target}")
     print("==========================================================================")
     

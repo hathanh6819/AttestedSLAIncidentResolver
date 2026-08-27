@@ -18,7 +18,9 @@ The `AttestedSLAIncidentResolver` is an Intelligent Contract primitive built on 
 
 1. **Settlement Readiness**:
    - `settle_incident` requires `total_observations > 0`.
-   - `settle_incident` rejects settlement if any submitted observation is pending attestation (`pending_submitted_count > 0`).
+   - `close_observation_intake` is required before settlement and prevents any later observation submission.
+   - `settle_incident` rejects settlement if intake is open or any submitted observation is pending attestation (`pending_submitted_count > 0`).
+   - At most 16 observations may be submitted to one incident.
 2. **Cross-Field Match Invariants**:
    - **Endpoint Match**: `observation.normalized_endpoint` must match `policy.endpoint_id`. Otherwise `stance = IRRELEVANT (3)`.
    - **Region Match**: `observation.affected_region` must match `policy.covered_region` or `"GLOBAL"`. Otherwise `stance = IRRELEVANT (3)`.
@@ -49,10 +51,10 @@ The final incident verdict is calculated **deterministically** from attested obs
 
 | Verdict Code | Verdict Name | Condition |
 | --- | --- | --- |
-| `u256(1)` | `NO_VIOLATION` | Attested observations show no outage or irrelevant events. |
-| `u256(2)` | `SLA_BREACH` | Total supporting outage duration >= `max_outage_minutes` AND max severity >= `severity_threshold`. |
+| `u256(1)` | `NO_VIOLATION` | At least one relevant attested observation contradicts an outage and no supporting outage remains. |
+| `u256(2)` | `SLA_BREACH` | Unique merged supporting outage duration >= `max_outage_minutes` AND max severity >= `severity_threshold`. Overlapping intervals count once and are clipped to the incident window. |
 | `u256(3)` | `PARTIAL_BREACH` | Outage detected but supporting duration or severity is below policy threshold. |
-| `u256(4)` | `INSUFFICIENT_EVIDENCE` | Zero valid observations OR all dual gateways returned `UNAVAILABLE`. |
+| `u256(4)` | `INSUFFICIENT_EVIDENCE` | Zero valid observations, all observations are irrelevant/unavailable, or all dual gateways returned `UNAVAILABLE`. |
 | `u256(5)` | `CONTRADICTORY_OBSERVATIONS` | Material `SUPPORTS_OUTAGE` and `CONTRADICTS_OUTAGE` observations co-exist for the same incident window. |
 
 ---

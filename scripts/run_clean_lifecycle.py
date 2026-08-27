@@ -152,8 +152,15 @@ def main():
     r4 = custom_wait_receipt(client, tx4)
     print(f"attest_observation Confirmed! Status: {r4.get('status')}")
 
-    # 5. settle_incident
-    print(f"\n[Step 5/5] Calling settle_incident on {target}...")
+    # 5. close_observation_intake
+    print(f"\n[Step 5/6] Closing observation intake on {target}...")
+    tx_close = safe_call(client.write_contract, address=target, function_name="close_observation_intake", account=caller, args=[inc_id])
+    r_close = custom_wait_receipt(client, tx_close)
+    print(f"close_observation_intake Tx: {tx_close}")
+    print(f"close_observation_intake Confirmed! Status: {r_close.get('status')}")
+
+    # 6. settle_incident
+    print(f"\n[Step 6/6] Calling settle_incident on {target}...")
     time.sleep(5)
     tx5 = safe_call(
         client.write_contract,
@@ -171,7 +178,7 @@ def main():
     print(f"\n>>> Incident {inc_id} Settled Verdict: {verdict} <<<")
 
     print("\n==========================================================================")
-    print(f">>> SUCCESS! ALL 5 LIFECYCLE TRANSACTIONS EXECUTED ON {target} <<<")
+    print(f">>> SUCCESS! ALL 6 LIFECYCLE TRANSACTIONS EXECUTED ON {target} <<<")
     print(f"Explorer URL: https://explorer-studio.genlayer.com/address/{target}")
     print("==========================================================================")
 

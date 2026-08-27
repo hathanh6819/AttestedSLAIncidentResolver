@@ -177,6 +177,7 @@ def test_happy_path_sla_breach():
     assert obs_data["submitter"] == SUBMITTER_ADDR.lower()
 
     set_caller(OWNER_ADDR)
+    contract.close_observation_intake(incident_id)
     verdict_code = contract.settle_incident(incident_id)
     assert verdict_code == 2  # SLA_BREACH
     assert contract.get_incident_verdict(incident_id) == "SLA_BREACH"
@@ -330,11 +331,12 @@ def test_cross_field_validation_invariants():
     assert obs3_data["stance"] == "3"  # Converted to IRRELEVANT
     assert "outside incident window" in obs3_data["diagnostic_text"].lower()
 
-    # Settle incident with only irrelevant observations -> NO_VIOLATION
+    # Settle incident with only irrelevant observations -> INSUFFICIENT_EVIDENCE
     set_caller(OWNER_ADDR)
+    contract.close_observation_intake(incident_id)
     verdict = contract.settle_incident(incident_id)
-    assert verdict == 1  # NO_VIOLATION
-    assert contract.get_incident_verdict(incident_id) == "NO_VIOLATION"
+    assert verdict == 4  # INSUFFICIENT_EVIDENCE
+    assert contract.get_incident_verdict(incident_id) == "INSUFFICIENT_EVIDENCE"
 
     gl.nondet.mock_llm_output = None
     print("[PASS] Test 4: Cross-field validation invariants (endpoint, region, window) enforced")
@@ -368,6 +370,7 @@ def test_below_threshold_partial_breach():
     contract.attest_observation(obs_id)
     
     set_caller(OWNER_ADDR)
+    contract.close_observation_intake(incident_id)
     verdict = contract.settle_incident(incident_id)
     assert verdict == 3  # PARTIAL_BREACH
     assert contract.get_incident_verdict(incident_id) == "PARTIAL_BREACH"
@@ -421,6 +424,7 @@ def test_contradictory_observations():
     contract.attest_observation(obs2)
 
     set_caller(OWNER_ADDR)
+    contract.close_observation_intake(incident_id)
     verdict = contract.settle_incident(incident_id)
     assert verdict == 5  # CONTRADICTORY_OBSERVATIONS
     assert contract.get_incident_verdict(incident_id) == "CONTRADICTORY_OBSERVATIONS"
@@ -488,6 +492,7 @@ def test_settled_incident_rejects_new_observations():
     contract.attest_observation(obs_id)
 
     set_caller(OWNER_ADDR)
+    contract.close_observation_intake(i_id)
     contract.settle_incident(i_id)
 
     set_caller(SUBMITTER_ADDR)

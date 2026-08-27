@@ -7,6 +7,7 @@ import typing
 from dataclasses import dataclass
 
 _HEX_CHARS = set("0123456789abcdefABCDEF")
+MAX_OBSERVATIONS_PER_INCIDENT = 16
 
 
 def _is_valid_hex_address(hex_str: str) -> bool:
@@ -94,6 +95,7 @@ class IncidentRecord:
     final_verdict: u256
     opened_at: u256
     settled_at: u256
+    intake_closed: bool
 
 
 @allow_storage
@@ -217,6 +219,7 @@ class Contract(gl.Contract):
             final_verdict=u256(0),  # NONE
             opened_at=u256(1),
             settled_at=u256(0),
+            intake_closed=False,
         )
         self.incidents[new_incident_id] = record
         self.incident_count = new_incident_id
@@ -239,8 +242,17 @@ class Contract(gl.Contract):
         inc = self.incidents[incident_id]
         if inc.status != u256(1):
             raise UserError("Cannot submit observations to a settled incident")
+        if inc.intake_closed:
+            raise UserError("Observation intake is closed")
 
         caller = _get_sender_hex()
+
+        incident_observation_count = 0
+        for existing_id in range(1, int(self.observation_count) + 1):
+            if u256(existing_id) in self.observations and self.observations[u256(existing_id)].incident_id == incident_id:
+                incident_observation_count += 1
+        if incident_observation_count >= MAX_OBSERVATIONS_PER_INCIDENT:
+            raise UserError("Observation limit reached for this incident")
 
         if len(source_key) == 0 or len(source_key) > 64:
             raise UserError("Source key must be between 1 and 64 characters")
@@ -297,6 +309,23 @@ class Contract(gl.Contract):
         self.observations[new_obs_id] = obs
         self.observation_count = new_obs_id
         return new_obs_id
+
+    @gl.public.write
+    def close_observation_intake(self, incident_id: u256) -> str:
+        if incident_id not in self.incidents:
+            raise UserError("Incident not found")
+        inc = self.incidents[incident_id]
+        if inc.status != u256(1):
+            raise UserError("Incident has already been settled")
+        pol = self.policies[inc.policy_id]
+        caller = _get_sender_hex()
+        if caller != pol.owner and caller != pol.attestor:
+            raise UserError("Only policy owner or authorized attestor can close observation intake")
+        if inc.intake_closed:
+            raise UserError("Observation intake is already closed")
+        inc.intake_closed = True
+        self.incidents[incident_id] = inc
+        return "INTAKE_CLOSED"
 
     @gl.public.write
     def attest_observation(self, observation_id: u256) -> u256:
@@ -529,7 +558,7 @@ class Contract(gl.Contract):
         unavailable_count = 0
         supports_count = 0
         contradicts_count = 0
-        total_supporting_duration = 0
+        supporting_intervals = []
         max_severity_observed = 0
 
         for i in range(1, int(self.observation_count) + 1):
@@ -546,7 +575,10 @@ class Contract(gl.Contract):
                             unavailable_count += 1
                         elif o.stance == u256(1):  # SUPPORTS_OUTAGE
                             supports_count += 1
-                            total_supporting_duration += int(o.duration_minutes)
+                            clipped_start = max(int(o.normalized_start_time), int(inc.window_start_minutes))
+                            clipped_end = min(int(o.normalized_end_time), int(inc.window_end_minutes))
+                            if clipped_end > clipped_start:
+                                supporting_intervals.append((clipped_start, clipped_end))
                             if int(o.severity) > max_severity_observed:
                                 max_severity_observed = int(o.severity)
                         elif o.stance == u256(2):  # CONTRADICTS_OUTAGE
@@ -558,6 +590,18 @@ class Contract(gl.Contract):
 
         if pending_submitted_count > 0:
             raise UserError(f"Cannot settle incident: {pending_submitted_count} observation(s) are pending attestation")
+
+        if not inc.intake_closed:
+            raise UserError("Observation intake must be closed before settlement")
+
+        supporting_intervals.sort(key=lambda item: item[0])
+        merged_intervals = []
+        for interval_start, interval_end in supporting_intervals:
+            if not merged_intervals or interval_start > merged_intervals[-1][1]:
+                merged_intervals.append([interval_start, interval_end])
+            elif interval_end > merged_intervals[-1][1]:
+                merged_intervals[-1][1] = interval_end
+        total_supporting_duration = sum(end - start for start, end in merged_intervals)
 
         # Deterministic settlement state machine over validated cross-field facts
         if attested_count == 0:
@@ -574,7 +618,11 @@ class Contract(gl.Contract):
         elif total_supporting_duration > 0 or supports_count > 0:
             final_verdict = u256(3)  # PARTIAL_BREACH
         else:
-            final_verdict = u256(1)  # NO_VIOLATION
+            # Irrelevant-only evidence cannot establish normal service.
+            if contradicts_count > 0:
+                final_verdict = u256(1)  # NO_VIOLATION
+            else:
+                final_verdict = u256(4)  # INSUFFICIENT_EVIDENCE
 
         inc.status = u256(2)  # SETTLED
         inc.final_verdict = final_verdict
@@ -618,6 +666,7 @@ class Contract(gl.Contract):
             "final_verdict": str(inc.final_verdict),
             "opened_at": str(inc.opened_at),
             "settled_at": str(inc.settled_at),
+            "intake_closed": inc.intake_closed,
         }
 
     @gl.public.view

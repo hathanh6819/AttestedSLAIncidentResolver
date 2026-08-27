@@ -17,10 +17,10 @@ Service Level Agreements (SLAs) govern infrastructure providers, RPC nodes, orac
 Unlike generic document review or locked-artifact approval primitives, **AttestedSLAIncidentResolver** uses a **staged attestation and deterministic settlement architecture**:
 
 - **Real Caller Identification & Authority Guards**: Automatically binds `owner` and `submitter` from sender address, requires authorized `attestor` address, and enforces access control on `open_incident`, `attest_observation`, and `settle_incident`.
-- **Settlement Readiness Rule**: Incidents cannot be settled prematurely while observation receipts are pending attestation.
+- **Closed Intake Settlement Rule**: The owner/attestor must explicitly close observation intake; after closure no new receipt can block settlement, and pending receipts must still be attested before settlement.
 - **Cross-Field Invariant Enforcement**: Observation facts are automatically verified against policy endpoints, covered regions, and incident timestamp windows. Mismatched observations are flagged as `IRRELEVANT`.
 - **Fact Classification Only**: GenLayer validators classify bounded observation facts (duration, region, severity, stance, endpoints). The LLM is **explicitly forbidden** from deciding the final operational SLA breach verdict.
-- **Deterministic Settlement State Machine**: The contract calculates `NO_VIOLATION`, `SLA_BREACH`, `PARTIAL_BREACH`, `INSUFFICIENT_EVIDENCE`, or `CONTRADICTORY_OBSERVATIONS` mathematically by comparing aggregated attested facts against policy thresholds.
+- **Deterministic Settlement State Machine**: The contract calculates `NO_VIOLATION`, `SLA_BREACH`, `PARTIAL_BREACH`, `INSUFFICIENT_EVIDENCE`, or `CONTRADICTORY_OBSERVATIONS` mathematically by comparing merged (non-overlapping) attested intervals against policy thresholds. Irrelevant-only evidence is `INSUFFICIENT_EVIDENCE`, never `NO_VIOLATION`.
 
 ---
 
@@ -35,13 +35,16 @@ Unlike generic document review or locked-artifact approval primitives, **Atteste
   Opens a suspected incident window under a policy (caller must be owner or attestor). Returns `incident_id`.
 
 - **`submit_observation(incident_id, source_key, source_type, kind, immutable_id, primary_url, fallback_url) -> u256`**
-  Appends an immutable observation receipt (IPFS / Arweave) to an open incident. Records caller as `submitter`. Returns `observation_id`.
+  Appends an immutable observation receipt (IPFS / Arweave) to an open incident before intake is closed. Records caller as `submitter`; a bounded per-incident cap prevents spam. Returns `observation_id`.
+
+- **`close_observation_intake(incident_id) -> str`**
+  Closes the bounded evidence intake so no later caller can keep settlement pending. Returns `INTAKE_CLOSED`.
 
 - **`attest_observation(observation_id) -> u256`**
   Executes non-deterministic web retrieval and LLM fact classification under `gl.eq_principle.strict_eq`. Enforces cross-field matching against policy parameters. Returns `observation_id`.
 
 - **`settle_incident(incident_id) -> u256`**
-  Enforces settlement readiness and deterministically derives final incident verdict from attested facts against policy thresholds. Returns `final_verdict` code.
+  Requires closed intake and no pending receipts, merges overlapping supporting intervals, and deterministically derives the final incident verdict from attested facts against policy thresholds. Returns `final_verdict` code.
 
 ### View Methods
 
@@ -79,11 +82,11 @@ Unlike generic document review or locked-artifact approval primitives, **Atteste
 
 1. **Meaning, Not JSON Formatting**: Consensus is achieved when validators agree on substantive observation facts (duration minutes, start/end timestamps, affected region, severity, stance, normalized diagnostic summary).
 2. **Deterministic Settlement Rules**:
-   - `INSUFFICIENT_EVIDENCE` (4): Zero valid observations exist or all dual gateways failed.
+   - `INSUFFICIENT_EVIDENCE` (4): Zero valid observations, all observations are irrelevant/unavailable, or all dual gateways failed.
    - `CONTRADICTORY_OBSERVATIONS` (5): Material outage and contradiction observations co-exist for the same window.
-   - `SLA_BREACH` (2): Total supporting outage duration >= `max_outage_minutes` AND severity >= `severity_threshold`.
+   - `SLA_BREACH` (2): Unique merged supporting outage duration >= `max_outage_minutes` AND severity >= `severity_threshold`; overlap is counted once and clipped to the incident window.
    - `PARTIAL_BREACH` (3): Outage detected but below threshold.
-   - `NO_VIOLATION` (1): Telemetry confirms normal operation or only irrelevant events.
+   - `NO_VIOLATION` (1): At least one relevant attested observation contradicts an outage and no supporting outage remains. Irrelevant-only evidence is insufficient.
 
 ---
 

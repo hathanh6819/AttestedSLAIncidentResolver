@@ -77,6 +77,7 @@ def test_public_api_exists():
         "create_policy",
         "open_incident",
         "submit_observation",
+        "close_observation_intake",
         "attest_observation",
         "settle_incident",
         "get_policy",

@@ -142,8 +142,15 @@ def main():
     r4 = custom_wait_receipt(client, tx4)
     print(f"attest_observation Confirmed! Status: {r4.get('status')}")
 
-    # 6. Call settle_incident
-    print("\n[Step 6/6] Executing settle_incident (Deterministic Settlement)...")
+    # 6. Close observation intake
+    print("\n[Step 6/7] Executing close_observation_intake...")
+    tx_close = safe_call(client.write_contract, address=contract_address, function_name="close_observation_intake", account=owner_account, args=[1])
+    r_close = custom_wait_receipt(client, tx_close)
+    print(f"close_observation_intake Tx Hash: {tx_close}")
+    print(f"close_observation_intake Confirmed! Status: {r_close.get('status')}")
+
+    # 7. Call settle_incident
+    print("\n[Step 7/7] Executing settle_incident (Deterministic Settlement)...")
     time.sleep(5)
     tx5 = safe_call(
         client.write_contract,
